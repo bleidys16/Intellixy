@@ -10,6 +10,9 @@ import { processMaterial } from "@/server/materials/process";
 import { countUsageLastDay, recordUsage } from "@/server/usage";
 import { getOwnedMaterial, publicMaterial } from "../../_shared";
 
+// Leer una foto puede tener que esperar al límite de la IA (ver extraction/extractImage.ts).
+export const maxDuration = 300;
+
 /**
  * Devuelve a la cola un material que falló. Una imagen vuelve a gastar OCR con IA,
  * así que cuenta contra la cuota diaria igual que al subirla; un PDF no cuesta nada.

@@ -20,6 +20,20 @@ export async function groqChat(body: unknown): Promise<any> {
   return curlPost(GROQ_CHAT_URL, getGroqApiKey(), body);
 }
 
+/** true si Groq rechazó la llamada porque se agotó un cupo de la cuenta (tokens o peticiones). */
+export const isRateLimit = (err: unknown) => err instanceof Error && /HTTP 429/.test(err.message);
+
+const UNIT_MS = { ms: 1, s: 1000, m: 60_000, h: 3_600_000 } as const;
+
+/** Cuánto pide Groq esperar ("Please try again in 1m12.5s"), en milisegundos; sin pista, 20 s. */
+export function retryDelayMs(err: unknown): number {
+  const hint = err instanceof Error ? err.message.match(/try again in ((?:[\d.]+(?:ms|h|m|s))+)/)?.[1] : null;
+  if (!hint) return 20_000;
+  let total = 0;
+  for (const [, n, unit] of hint.matchAll(/([\d.]+)(ms|h|m|s)/g)) total += Number(n) * UNIT_MS[unit as keyof typeof UNIT_MS];
+  return Math.ceil(total) + 500;
+}
+
 /**
  * Llama a la API vía `curl` en lugar del cliente HTTP de Node: con este modelo
  * y esta red, las llamadas largas a través del fetch de Node se cortan
@@ -27,11 +41,8 @@ export async function groqChat(body: unknown): Promise<any> {
  * (confirmado también dentro del runtime de Vercel). Ver scripts/prueba-ia
  * para el detalle de cómo se detectó el problema.
  *
- * `--max-time` en 45s (antes 300s, cuando corría en Render sin límite de
- * duración): las funciones de Vercel Hobby se cortan a los 60s, así que un
- * intento tiene que caber ahí con margen. Ya no hay reintentos en loop dentro
- * de la misma invocación (ver ai/chatJson.ts) — si el intento falla, el job
- * queda en "error" y el usuario reintenta manualmente.
+ * `--max-time` en 45s: un intento colgado no debe comerse el tiempo de la
+ * función. Los reintentos los decide quien llama (ver ai/chatJson.ts).
  */
 async function curlPost(url: string, apiKey: string, body: unknown): Promise<any> {
   const dir = await mkdtemp(path.join(tmpdir(), "groq-"));

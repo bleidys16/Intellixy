@@ -26,6 +26,9 @@ const finalizeSchema = z.object({
   name: z.string().optional(),
 });
 
+// Leer una foto puede tener que esperar al límite de la IA (ver extraction/extractImage.ts).
+export const maxDuration = 300;
+
 /**
  * Segundo paso de la subida: el navegador ya dejó el archivo en Blob (ver `materials/upload`,
  * que solo emitió el token); acá se valida de verdad — tipo real por bytes (nunca el que declaró

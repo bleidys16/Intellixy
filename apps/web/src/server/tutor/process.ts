@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import { isRateLimit } from "../ai/groq";
 import { db } from "../db/client";
 import { tutorConversations, tutorMessages } from "../db/schema";
 import { refundUsage } from "../usage";
@@ -44,7 +45,9 @@ export async function processTutorMessage(messageId: string): Promise<void> {
       .update(tutorMessages)
       .set({
         status: "error",
-        errorMessage: "No se pudo generar la respuesta. Inténtalo de nuevo",
+        errorMessage: isRateLimit(err)
+          ? "La IA está ocupada ahora mismo. Espera un minuto y vuelve a preguntar"
+          : "No se pudo generar la respuesta. Inténtalo de nuevo",
         usageEventId: null,
         updatedAt: new Date(),
       })

@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { groqChat } from "../ai/groq";
+import { groqChat, isRateLimit, retryDelayMs } from "../ai/groq";
 import type { MaterialBlock } from "../ai/types";
 import { hasReadableText } from "./detectText";
 import { ExtractionError } from "./errors";
@@ -18,6 +18,9 @@ const SIZE_STEPS = [
   { side: 1024, quality: 60 },
   { side: 800, quality: 50 },
 ];
+
+/** Espera máxima acumulada ante el límite de Groq; con dos intentos de 45 s cabe en los 300 s de la función. */
+const MAX_RATE_WAIT_MS = 150_000;
 
 /** Menos caracteres que esto se considera "sin texto" (el modelo a veces devuelve una letra suelta). */
 const MIN_CHARS = 20;
@@ -99,9 +102,12 @@ export async function extractImage(data: Buffer): Promise<MaterialBlock[]> {
     ],
   };
 
-  const attempts = 2;
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= attempts; attempt++) {
+  // El límite de Groq (429) no gasta los dos intentos: se espera y se vuelve a pedir. Aquí no hay modelo
+  // de respaldo porque solo este lee imágenes. Con una foto densa a veces dice "demasiado grande" y la
+  // misma petición pasa cuando el cupo del minuto se libera.
+  let failures = 0;
+  let waited = 0;
+  while (true) {
     try {
       const res = await groqChat(body);
       const raw = String(res?.choices?.[0]?.message?.content ?? "");
@@ -115,8 +121,19 @@ export async function extractImage(data: Buffer): Promise<MaterialBlock[]> {
       return [{ page: 1, text }];
     } catch (err) {
       if (err instanceof ExtractionError) throw err;
-      lastError = err;
+      if (isRateLimit(err)) {
+        const wait = retryDelayMs(err);
+        if (waited + wait > MAX_RATE_WAIT_MS) {
+          console.warn(`[ocr] límite de Groq tras esperar ${Math.round(waited / 1000)} s`);
+          throw new ExtractionError(
+            "La IA no pudo leer la foto ahora mismo. Reinténtalo en un minuto o súbela en partes más pequeñas",
+          );
+        }
+        waited += wait;
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        continue;
+      }
+      if (++failures >= 2) throw err;
     }
   }
-  throw lastError;
 }

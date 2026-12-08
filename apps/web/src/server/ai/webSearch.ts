@@ -1,5 +1,5 @@
 import type { TutorWeb } from "../db/schema";
-import { groqChat } from "./groq";
+import { groqChat, isRateLimit, retryDelayMs } from "./groq";
 
 /** Cuántas fuentes se muestran como máximo. */
 const MAX_SOURCES = 3;
@@ -56,21 +56,9 @@ export function extractSources(tools: ExecutedTool[]): TutorWeb["sources"] {
 
 /**
  * Máximo que se espera a que se libere el cupo de tokens por minuto de Groq antes de rendirse.
- * Antes 40s (Render, sin límite de duración); ahora esta espera compite con el presupuesto de
- * 60s de una función de Vercel, y encima corre en paralelo con `askTutor` — se acorta para dejar
- * margen a un curl de hasta 45s después de esperar.
+ * Corto a propósito: la búsqueda web es un extra y no debe retrasar la respuesta del tutor.
  */
 const MAX_RATE_WAIT_MS = 10_000;
-
-const isRateLimit = (err: unknown) => err instanceof Error && /HTTP 429/.test(err.message);
-
-/** "Please try again in 49.575s" → milisegundos; sin pista, 20 s. */
-function retryDelayMs(err: unknown): number {
-  const m = err instanceof Error ? err.message.match(/try again in ([\d.]+)(ms|s|m)/) : null;
-  if (!m) return 20_000;
-  const n = Number(m[1]);
-  return Math.ceil(m[2] === "ms" ? n : m[2] === "m" ? n * 60_000 : n * 1000) + 500;
-}
 
 /**
  * Cada modelo tiene su propio cupo de tokens por minuto y una búsqueda consume mucho: si el principal está

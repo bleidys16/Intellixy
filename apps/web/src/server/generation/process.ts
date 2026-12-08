@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { isRateLimit } from "../ai/groq";
 import { db } from "../db/client";
 import { generationJobs, materials } from "../db/schema";
 import { generateFlashcardsForMaterial } from "../flashcards/generateForMaterial";
@@ -65,8 +66,10 @@ export async function processGenerationJob(jobId: string): Promise<void> {
       .where(eq(generationJobs.id, job.id));
   } catch (err) {
     console.error(`[generación] falló el trabajo ${job.id}:`, err);
-    await fail(job, `No se pudieron generar ${job.kind === "tarjetas" ? "tarjetas" : "preguntas"} con el modelo de IA. Inténtalo de nuevo`).catch(
-      () => {},
-    );
+    const what = job.kind === "tarjetas" ? "tarjetas" : "preguntas";
+    const message = isRateLimit(err)
+      ? `La IA está ocupada ahora mismo. Espera un minuto y vuelve a generar tus ${what}`
+      : `No se pudieron generar ${what} con el modelo de IA. Inténtalo de nuevo`;
+    await fail(job, message).catch(() => {});
   }
 }
