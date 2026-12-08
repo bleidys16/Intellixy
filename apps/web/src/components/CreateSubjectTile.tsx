@@ -52,12 +52,19 @@ export function CreateSubjectTile({ onCreated }: { onCreated: (subject: Subject)
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex min-h-44 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ciruela/20 text-ciruela/60 transition-colors hover:border-turquesa hover:text-ciruela"
+        className="group flex flex-col rounded-2xl text-ciruela/60 transition-colors hover:text-ciruela"
       >
-        <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full bg-ciruela/5 text-2xl leading-none">
-          +
+        {/* Misma silueta de carpeta que las materias, en punteado. La pestaña tapa el borde de arriba del cuerpo. */}
+        <span
+          aria-hidden
+          className="relative z-10 -mb-0.5 h-[1.125rem] w-2/5 rounded-t-xl border-2 border-b-0 border-dashed border-ciruela/20 bg-oat group-hover:border-turquesa"
+        />
+        <span className="flex min-h-[10.625rem] w-full flex-1 flex-col items-center justify-center gap-2 rounded-2xl rounded-tl-none border-2 border-dashed border-ciruela/20 group-hover:border-turquesa">
+          <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full bg-ciruela/5 text-2xl leading-none">
+            +
+          </span>
+          <span className="text-sm font-medium">Nueva materia</span>
         </span>
-        <span className="text-sm font-medium">Nueva materia</span>
       </button>
 
       {open && (

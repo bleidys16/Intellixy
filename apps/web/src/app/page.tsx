@@ -13,7 +13,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { SubjectCardSkeleton } from "@/components/Skeleton";
 import { formatAgo } from "@/lib/relativeTime";
-import { subjectCardClass } from "@/lib/subjectColors";
+import { subjectFolderClasses } from "@/lib/subjectColors";
+import { FolderShape } from "@/components/FolderShape";
 import { FullPageStatus } from "@/components/FullPageStatus";
 import { useSession } from "@/lib/useSession";
 import type { Subject } from "@/lib/types";
@@ -234,6 +235,7 @@ function SubjectCard({
   const percent = mastery !== null ? Math.round(mastery * 100) : null;
   const materials = summary?.materialCount ?? 0;
   const due = summary?.dueCards ?? 0;
+  const folder = subjectFolderClasses(subject.color);
 
   return (
     <Link
@@ -250,42 +252,44 @@ function SubjectCard({
       }}
       onDrop={(e) => e.preventDefault()}
       onDragEnd={onDragEndCard}
-      className={`relative flex min-h-44 flex-col rounded-2xl p-5 transition-transform hover:-translate-y-0.5 ${subjectCardClass(subject.color)}`}
+      className="flex flex-col rounded-2xl transition-transform hover:-translate-y-0.5"
     >
-      <SubjectCardMenu
-        subject={subject}
-        isFirst={isFirst}
-        isLast={isLast}
-        onMoveUp={onMoveUp}
-        onMoveDown={onMoveDown}
-        onUpdated={onUpdated}
-        onDeleted={onDeleted}
-      />
-      <p className="pr-6 font-display text-lg font-semibold">{subject.name}</p>
-      <p className="mt-1 text-sm text-ciruela/60">
-        {materials === 0 ? "Sin materiales todavía" : `${materials} ${materials === 1 ? "material" : "materiales"}`}
-      </p>
+      <FolderShape backClass={folder.back} slopeClass={folder.slope} frontClass={folder.card}>
+        <SubjectCardMenu
+          subject={subject}
+          isFirst={isFirst}
+          isLast={isLast}
+          onMoveUp={onMoveUp}
+          onMoveDown={onMoveDown}
+          onUpdated={onUpdated}
+          onDeleted={onDeleted}
+        />
+        <p className="pr-6 font-display text-lg font-semibold">{subject.name}</p>
+        <p className="mt-1 text-sm text-ciruela/60">
+          {materials === 0 ? "Sin materiales todavía" : `${materials} ${materials === 1 ? "material" : "materiales"}`}
+        </p>
 
-      <div className="mt-auto pt-5">
-        <div className="flex items-baseline justify-between text-sm">
-          <span className="text-ciruela/70">Dominio</span>
-          <span className="flex items-center gap-1.5 font-display font-semibold">
-            {summary?.status === "dominado" && <Sparkle className="h-4 w-4" />}
-            {percent !== null ? `${percent}%` : "Sin medir"}
-          </span>
-        </div>
-        <ProgressBar value={percent} label={`Dominio de ${subject.name}`} tone="card" className="mt-1.5" />
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ciruela/60">
-          <span>
-            {summary?.lastStudiedAt ? `Último repaso: ${formatAgo(summary.lastStudiedAt, now)}` : "Aún no has estudiado"}
-          </span>
-          {due > 0 && (
-            <span className="rounded-full bg-ciruela px-2.5 py-0.5 font-medium text-oat">
-              {due} {due === 1 ? "pendiente" : "pendientes"}
+        <div className="mt-auto pt-5">
+          <div className="flex items-baseline justify-between text-sm">
+            <span className="text-ciruela/70">Dominio</span>
+            <span className="flex items-center gap-1.5 font-display font-semibold">
+              {summary?.status === "dominado" && <Sparkle className="h-4 w-4" />}
+              {percent !== null ? `${percent}%` : "Sin medir"}
             </span>
-          )}
+          </div>
+          <ProgressBar value={percent} label={`Dominio de ${subject.name}`} tone="card" className="mt-1.5" />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ciruela/60">
+            <span>
+              {summary?.lastStudiedAt ? `Último repaso: ${formatAgo(summary.lastStudiedAt, now)}` : "Aún no has estudiado"}
+            </span>
+            {due > 0 && (
+              <span className="rounded-full bg-ciruela px-2.5 py-0.5 font-medium text-oat">
+                {due} {due === 1 ? "pendiente" : "pendientes"}
+              </span>
+            )}
+          </div>
         </div>
-      </div>
+      </FolderShape>
     </Link>
   );
 }

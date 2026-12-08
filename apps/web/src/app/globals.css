@@ -19,6 +19,15 @@
   --color-card-turquoise: #c3efe4;
   --color-card-yellow: #faedcd;
   --color-card-rose: #fad2d1;
+  --color-card-skeleton: #f5efea;
+
+  --color-folder-blue: #b9c2e8;
+  --color-folder-purple: #e3b4e5;
+  --color-folder-lime: #dfe8a9;
+  --color-folder-turquoise: #9fded0;
+  --color-folder-yellow: #efd9a2;
+  --color-folder-rose: #efb8b9;
+  --color-folder-skeleton: #e8e1dd;
 }
 
 @theme inline {
@@ -41,6 +50,14 @@
   --color-card-turquoise: var(--color-card-turquoise);
   --color-card-yellow: var(--color-card-yellow);
   --color-card-rose: var(--color-card-rose);
+  --color-card-skeleton: var(--color-card-skeleton);
+  --color-folder-blue: var(--color-folder-blue);
+  --color-folder-purple: var(--color-folder-purple);
+  --color-folder-lime: var(--color-folder-lime);
+  --color-folder-turquoise: var(--color-folder-turquoise);
+  --color-folder-yellow: var(--color-folder-yellow);
+  --color-folder-rose: var(--color-folder-rose);
+  --color-folder-skeleton: var(--color-folder-skeleton);
 }
 
 body {
