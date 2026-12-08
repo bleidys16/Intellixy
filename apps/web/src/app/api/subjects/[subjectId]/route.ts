@@ -21,9 +21,11 @@ export const GET = withRoute(async (request: NextRequest, { params }: { params: 
 const updateSubjectSchema = z.object({
   name: z.string().min(1).optional(),
   color: z.string().optional(),
+  /** "YYYY-MM-DD"; null quita la fecha. */
+  examDate: z.coerce.date().nullable().optional(),
 });
 
-/** Renombrar y/o cambiar el color de la materia. */
+/** Cambiar nombre, color y/o fecha de examen de la materia. */
 export const PATCH = withRoute(
   async (request: NextRequest, { params }: { params: Promise<{ subjectId: string }> }) => {
     const userId = requireAuth(request);
@@ -36,7 +38,7 @@ export const PATCH = withRoute(
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
-    if (parsed.data.name === undefined && parsed.data.color === undefined) {
+    if (Object.values(parsed.data).every((value) => value === undefined)) {
       return NextResponse.json({ subject });
     }
 

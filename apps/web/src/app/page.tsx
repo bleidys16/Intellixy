@@ -17,7 +17,11 @@ import { subjectFolderClasses } from "@/lib/subjectColors";
 import { FolderShape } from "@/components/FolderShape";
 import { FullPageStatus } from "@/components/FullPageStatus";
 import { useSession } from "@/lib/useSession";
-import type { Subject } from "@/lib/types";
+import { StudyCalendar } from "@/components/StudyCalendar";
+import { TodayCard } from "@/components/TodayCard";
+import { ExamNote, MyNote, WeakTopicNote } from "@/components/DeskNotes";
+import { dayKey, examDay, longDay } from "@/lib/dates";
+import type { Dashboard, Subject } from "@/lib/types";
 
 export default function HomePage() {
   const { user, loading, error: sessionError, retry: retrySession } = useSession();
@@ -29,6 +33,20 @@ export default function HomePage() {
   // Fallo al cargar las materias; `reloadKey` vuelve a pedirlas.
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // Calendario y tema a reforzar. Es un extra: si falla, el inicio funciona igual.
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    const tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    apiFetch<Dashboard>(`/dashboard?tz=${tz}`)
+      .then((data) => !cancelled && setDashboard(data))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user, reloadKey]);
 
   useEffect(() => {
     if (!loading && !user) router.push("/login");
@@ -122,86 +140,94 @@ export default function HomePage() {
     return <FullPageStatus error={sessionError} onRetry={retrySession} />;
   }
 
-  // Aviso de hoy: total de tarjetas pendientes y la materia que más tiene, a donde lleva el botón.
-  const withDue = (subjects ?? []).filter((s) => (s.summary?.dueCards ?? 0) > 0);
-  const totalDue = withDue.reduce((sum, s) => sum + (s.summary?.dueCards ?? 0), 0);
-  const topDue = withDue.reduce<Subject | null>(
-    (top, s) => (!top || (s.summary?.dueCards ?? 0) > (top.summary?.dueCards ?? 0) ? s : top),
-    null,
+  // `now` es 0 hasta que llegan las materias; lo que depende de la fecha espera a tenerlo.
+  const today = subjects !== null && now ? dayKey(new Date(now)) : null;
+  const exams = (subjects ?? []).flatMap((s) =>
+    s.examDate ? [{ day: examDay(s.examDate), name: s.name, colorClass: subjectFolderClasses(s.color).back }] : [],
   );
+  const hasSubjects = (subjects?.length ?? 0) > 0;
+  // Si se borró la materia del tema a reforzar, la nota sobra.
+  const weakTopic = dashboard?.weakTopic && subjects?.some((s) => s.id === dashboard.weakTopic?.subjectId) ? dashboard.weakTopic : null;
 
   return (
     <div className="flex flex-1 flex-col">
-      <TopNav user={user} />
+      <TopNav user={user} className={PAGE_WIDTH} />
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-8 sm:px-10">
-        <h1 className="font-display text-3xl font-semibold">Hola, {user.name.split(" ")[0]}</h1>
-        <p className="mt-1 text-ciruela/60">Estas son tus materias.</p>
+      <main
+        className={`grid flex-1 content-start gap-10 px-6 py-6 sm:px-10 lg:grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-cols-[minmax(0,1fr)_21rem] 2xl:gap-14 2xl:grid-cols-[minmax(0,1fr)_25rem] ${PAGE_WIDTH}`}
+      >
+        <div className="min-w-0">
+          <h1 className="font-display text-3xl font-semibold">Hola, {user.name.split(" ")[0]}</h1>
+          <p className="mt-1 min-h-6 text-ciruela/60">{today && longDay(today)}</p>
 
-        {topDue && (
-          <Link
-            href={`/subjects/${topDue.id}/flashcards`}
-            className="mt-6 flex flex-col gap-3 rounded-2xl border border-l-[6px] border-turquesa/50 border-l-turquesa bg-white px-5 py-4 shadow-sm transition-shadow hover:shadow-md sm:flex-row sm:items-center sm:justify-between"
-          >
-            <span>
-              <span className="block font-display text-lg font-semibold">
-                Hoy toca repasar {totalDue} {totalDue === 1 ? "tarjeta" : "tarjetas"}
-              </span>
-              <span className="block text-sm text-ciruela/70">
-                {withDue.length === 1 ? `en ${topDue.name}` : `en ${withDue.length} materias · empieza por ${topDue.name}`}
-              </span>
-            </span>
-            <span className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-ciruela px-5 text-sm font-semibold text-oat">
-              Repasar ahora
-            </span>
-          </Link>
-        )}
+          {subjects !== null && hasSubjects && (
+            <div className="mt-6">
+              <TodayCard subjects={subjects} />
+            </div>
+          )}
 
-        {loadError ? (
-          <ErrorNotice message={loadError} onRetry={reload} className="mt-8" />
-        ) : subjects === null ? (
-          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3" aria-busy="true" aria-label="Cargando tus materias">
-            {[0, 1, 2].map((i) => (
-              <SubjectCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : (
-          <>
-            {subjects.length === 0 && (
-              <div className="mt-10">
-                <EmptyState
-                  title="Aquí vivirán tus materias"
-                  description="Crea la primera abajo, sube tus apuntes y te preparamos quizzes, tarjetas y un tutor que responde con tu propio material."
-                />
-              </div>
-            )}
-            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-              <CreateSubjectTile onCreated={handleSubjectCreated} />
-              {subjects.map((subject, index) => (
-                <SubjectCard
-                  key={subject.id}
-                  subject={subject}
-                  now={now}
-                  isFirst={index === 0}
-                  isLast={index === subjects.length - 1}
-                  onMoveUp={() => moveBy(subject.id, -1)}
-                  onMoveDown={() => moveBy(subject.id, 1)}
-                  onUpdated={handleSubjectUpdated}
-                  onDeleted={handleSubjectDeleted}
-                  onDragStartCard={() => {
-                    draggedId.current = subject.id;
-                  }}
-                  onDragOverCard={() => handleDragOver(subject.id)}
-                  onDragEndCard={handleDragEnd}
-                />
+          {loadError ? (
+            <ErrorNotice message={loadError} onRetry={reload} className="mt-8" />
+          ) : subjects === null ? (
+            <div className={`mt-10 ${FOLDER_GRID}`} aria-busy="true" aria-label="Cargando tus materias">
+              {[0, 1, 2].map((i) => (
+                <SubjectCardSkeleton key={i} />
               ))}
             </div>
-          </>
+          ) : (
+            <>
+              {subjects.length === 0 && (
+                <div className="mt-10">
+                  <EmptyState
+                    title="Aquí vivirán tus materias"
+                    description="Crea la primera abajo, sube tus apuntes y te preparamos quizzes, tarjetas y un tutor que responde con tu propio material."
+                  />
+                </div>
+              )}
+              <h2 className="mt-10 font-display text-xl font-semibold">Tus carpetas</h2>
+              <div className={`mt-4 ${FOLDER_GRID}`}>
+                <CreateSubjectTile onCreated={handleSubjectCreated} />
+                {subjects.map((subject, index) => (
+                  <SubjectCard
+                    key={subject.id}
+                    subject={subject}
+                    now={now}
+                    isFirst={index === 0}
+                    isLast={index === subjects.length - 1}
+                    onMoveUp={() => moveBy(subject.id, -1)}
+                    onMoveDown={() => moveBy(subject.id, 1)}
+                    onUpdated={handleSubjectUpdated}
+                    onDeleted={handleSubjectDeleted}
+                    onDragStartCard={() => {
+                      draggedId.current = subject.id;
+                    }}
+                    onDragOverCard={() => handleDragOver(subject.id)}
+                    onDragEndCard={handleDragEnd}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        {today && subjects !== null && (
+          <aside className="grid content-start items-start gap-8 md:grid-cols-2 lg:grid-cols-1">
+            <StudyCalendar today={today} studied={new Set(dashboard?.studiedDays)} exams={exams} />
+            <div className="flex flex-col gap-7 pt-2">
+              {hasSubjects && <ExamNote subjects={subjects} today={today} onUpdated={handleSubjectUpdated} />}
+              {weakTopic && <WeakTopicNote topic={weakTopic} />}
+              <MyNote userId={user.id} />
+            </div>
+          </aside>
         )}
       </main>
     </div>
   );
 }
+
+/** Casi todo el ancho de la pantalla, con un tope para monitores enormes. */
+const PAGE_WIDTH = "mx-auto w-full max-w-[110rem]";
+const FOLDER_GRID = "grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4 2xl:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] 2xl:gap-5";
 
 interface SubjectCardProps {
   subject: Subject;

@@ -242,3 +242,10 @@ export interface SubjectProgress {
   /** Respuestas mínimas para mostrar el dominio de un tema. */
   minEvidence: number;
 }
+
+/** Datos del inicio además de las materias (GET /dashboard). */
+export interface Dashboard {
+  /** Días con estudio, "YYYY-MM-DD" en la zona horaria del estudiante. */
+  studiedDays: string[];
+  weakTopic: { subjectId: string; subjectName: string; topicName: string; mastery: number } | null;
+}

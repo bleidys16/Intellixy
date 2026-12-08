@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, errorMessage } from "@/lib/api";
+import { examDay } from "@/lib/dates";
 import { DEFAULT_SUBJECT_COLOR } from "@/lib/subjectColors";
 import { Modal } from "@/components/Modal";
 import { SubjectColorPicker } from "@/components/SubjectColorPicker";
@@ -19,7 +20,7 @@ interface Props {
 }
 
 /**
- * Menú "⋮" de la tarjeta de materia: editar (nombre y color) y eliminar siempre; subir/bajar
+ * Menú "⋮" de la tarjeta de materia: editar (nombre, color y fecha de examen) y eliminar siempre; subir/bajar
  * solo se ven en pantallas chicas (`sm:hidden`) — en escritorio se reordena arrastrando la
  * tarjeta, ver el `draggable` en `SubjectCard`.
  */
@@ -91,7 +92,7 @@ export function SubjectCardMenu({ subject, isFirst, isLast, onMoveUp, onMoveDown
             onClick={() => setView("edit")}
             className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-ciruela/5"
           >
-            Renombrar / color
+            Editar
           </button>
           <button
             type="button"
@@ -139,6 +140,7 @@ function EditSubjectModal({
 }) {
   const [name, setName] = useState(subject.name);
   const [color, setColor] = useState(subject.color ?? DEFAULT_SUBJECT_COLOR.hex);
+  const [examDate, setExamDate] = useState(subject.examDate ? examDay(subject.examDate) : "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -150,7 +152,7 @@ function EditSubjectModal({
     try {
       const { subject: updated } = await apiFetch<{ subject: Subject }>(`/subjects/${subject.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ name: name.trim(), color }),
+        body: JSON.stringify({ name: name.trim(), color, examDate: examDate || null }),
       });
       onUpdated(updated);
     } catch (err) {
@@ -172,6 +174,15 @@ function EditSubjectModal({
           />
         </label>
         <SubjectColorPicker value={color} onChange={setColor} />
+        <label className="text-sm font-medium">
+          Fecha de examen (opcional)
+          <input
+            type="date"
+            value={examDate}
+            onChange={(e) => setExamDate(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-ciruela/15 px-3 py-2 outline-none focus:border-turquesa"
+          />
+        </label>
         {error && <ErrorNotice message={error} />}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-medium hover:bg-ciruela/5">
