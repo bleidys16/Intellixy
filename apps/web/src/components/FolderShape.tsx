@@ -7,6 +7,7 @@ export function FolderShape({
   backClass,
   slopeClass,
   frontClass,
+  peek,
   children,
 }: {
   /** Fondo de la pestaña y de la parte trasera, ej. `bg-folder-blue`. */
@@ -15,6 +16,8 @@ export function FolderShape({
   slopeClass: string;
   /** Fondo de la hoja del frente. */
   frontClass: string;
+  /** Algo que asoma por detrás de la hoja del frente, como los apuntes entrando. */
+  peek?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -25,7 +28,8 @@ export function FolderShape({
           <path d="M0 0H4C16 0 18 16 32 16H0Z" />
         </svg>
       </div>
-      <div className={`flex flex-1 flex-col rounded-2xl rounded-tl-none pt-2.5 ${backClass}`}>
+      <div className={`relative flex flex-1 flex-col rounded-2xl rounded-tl-none pt-2.5 ${backClass}`}>
+        {peek}
         <div className={`relative flex min-h-40 flex-1 flex-col rounded-2xl p-5 ${frontClass}`}>{children}</div>
       </div>
     </>

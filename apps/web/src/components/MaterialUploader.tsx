@@ -1,8 +1,8 @@
 "use client";
 
-import { upload } from "@vercel/blob/client";
 import { useRef, useState } from "react";
-import { apiFetch, ApiError, getToken } from "@/lib/api";
+import { apiFetch, ApiError } from "@/lib/api";
+import { MATERIAL_ACCEPT, uploadMaterial } from "@/lib/uploadMaterial";
 import type { Material } from "@/lib/types";
 
 type Mode = "file" | "text";
@@ -11,8 +11,6 @@ interface Props {
   subjectId: string;
   onCreated: (material: Material) => void;
 }
-
-const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp";
 
 export function MaterialUploader({ subjectId, onCreated }: Props) {
   const [mode, setMode] = useState<Mode>("file");
@@ -31,20 +29,7 @@ export function MaterialUploader({ subjectId, onCreated }: Props) {
     // De a uno: así el orden de la lista es el de la selección y un error no frena el resto.
     for (const file of files) {
       try {
-        // Paso 1: el navegador sube el archivo directo a Vercel Blob (las funciones serverless
-        // cortan el cuerpo de la petición en 4.5MB, muy poco para un PDF o una foto de apuntes).
-        const ext = file.name.includes(".") ? file.name.slice(file.name.lastIndexOf(".")) : "";
-        const token = getToken();
-        const blob = await upload(`${subjectId}/${crypto.randomUUID()}${ext}`, file, {
-          access: "private",
-          handleUploadUrl: `/api/subjects/${subjectId}/materials/upload`,
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        });
-        // Paso 2: ya en Blob, se valida de verdad (tipo por bytes, cuotas) y se crea el material.
-        const { material } = await apiFetch<{ material: Material }>(
-          `/subjects/${subjectId}/materials/finalize`,
-          { method: "POST", body: JSON.stringify({ pathname: blob.pathname, name: file.name }) },
-        );
+        const material = await uploadMaterial(subjectId, file);
         onCreated(material);
       } catch (err) {
         failures.push(`${file.name}: ${err instanceof ApiError ? err.message : "no se pudo subir"}`);
@@ -115,7 +100,7 @@ export function MaterialUploader({ subjectId, onCreated }: Props) {
             ref={inputRef}
             type="file"
             multiple
-            accept={ACCEPT}
+            accept={MATERIAL_ACCEPT}
             disabled={busy}
             onChange={(e) => void uploadFiles(Array.from(e.target.files ?? []))}
             className="sr-only"

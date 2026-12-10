@@ -27,7 +27,7 @@ export default function RegisterPage() {
         body: JSON.stringify({ name, email, password }),
       });
       if (data.token) setToken(data.token);
-      router.push("/");
+      router.push("/bienvenida");
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Algo salió mal, inténtalo de nuevo");
