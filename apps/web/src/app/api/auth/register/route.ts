@@ -1,10 +1,12 @@
 import { eq } from "drizzle-orm";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { hashPassword } from "@/server/auth/password";
 import { AUTH_COOKIE, AUTH_COOKIE_OPTIONS, signSession } from "@/server/auth/jwt";
 import { db } from "@/server/db/client";
 import { users } from "@/server/db/schema";
+import { emailConfigured } from "@/server/email/send";
+import { sendWelcome } from "@/server/email/welcome";
 import { withRoute } from "@/server/http/safe";
 
 const registerSchema = z.object({
@@ -33,6 +35,11 @@ export const POST = withRoute(async (request: NextRequest) => {
     .insert(users)
     .values({ name, email, passwordHash })
     .returning({ id: users.id, name: users.name, email: users.email });
+
+  // Va después de responder: crear la cuenta no espera al correo, ni falla si el correo no sale.
+  if (emailConfigured()) {
+    after(() => sendWelcome(user).catch((err) => console.error("No se pudo enviar la bienvenida:", err)));
+  }
 
   const token = signSession({ userId: user.id });
   const res = NextResponse.json({ user, token }, { status: 201 });
