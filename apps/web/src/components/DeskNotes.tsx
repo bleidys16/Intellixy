@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ExamDateModal } from "@/components/ExamDateModal";
 import { daysBetween, examDay, longDay } from "@/lib/dates";
 import type { Dashboard, Subject } from "@/lib/types";
+import { useExamPlan } from "@/lib/useExamPlan";
 
 const PAPER = { lima: "bg-note-lime", turquesa: "bg-card-turquoise", rosa: "bg-card-rose" };
 const TAPE = { turquesa: "bg-turquesa/75", morado: "bg-folder-purple/80" };
@@ -48,6 +49,8 @@ export function ExamNote({
     .flatMap((s) => (s.examDate && examDay(s.examDate) >= today ? [{ subject: s, day: examDay(s.examDate) }] : []))
     .sort((a, b) => a.day.localeCompare(b.day));
   const [next, after] = upcoming;
+  const { plan } = useExamPlan(next?.subject.id ?? null);
+  const pending = plan?.topics.filter((t) => !t.doneToday) ?? [];
 
   if (!next) {
     return (
@@ -78,6 +81,19 @@ export function ExamNote({
           {mastery !== null && ` · vas en ${Math.round(mastery * 100)}% de dominio`}
         </p>
       </Link>
+      {plan && plan.topics.length > 0 && (
+        <Link href={`/subjects/${next.subject.id}`} className="mt-2 block border-t border-ciruela/15 pt-2 text-sm">
+          {left <= 1 && plan.questionCount > 0 ? (
+            <span className="font-semibold underline underline-offset-4">Haz un simulacro con reloj</span>
+          ) : pending.length === 0 ? (
+            <span className="font-semibold">✓ Ya hiciste el repaso de hoy</span>
+          ) : (
+            <>
+              <span className="font-semibold">Hoy repasa:</span> {pending.map((t) => t.name).join(" y ")}
+            </>
+          )}
+        </Link>
+      )}
       {after && (
         <p className="mt-2 border-t border-ciruela/15 pt-2 text-sm text-ciruela/70">
           Después: {after.subject.name}, en {daysBetween(today, after.day)} días

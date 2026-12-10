@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BackLink } from "@/components/BackLink";
+import { ExplainButton } from "@/components/ExplainButton";
+import { MockTimer } from "@/components/MockTimer";
 import { TopNav } from "@/components/TopNav";
 import { ProgressBar } from "@/components/ProgressBar";
 import { apiFetch, ApiError, errorMessage, isNotFound } from "@/lib/api";
 import { FullPageStatus } from "@/components/FullPageStatus";
+import { mockDeadline } from "@/lib/mockExam";
 import { useSession } from "@/lib/useSession";
 import type { OptionLetter, QuizAnswerResponse, QuizAttempt, QuizItem, QuizResult } from "@/lib/types";
 
@@ -48,6 +51,11 @@ export default function QuizPage() {
     setReloadKey((n) => n + 1);
   }
 
+  // Si el intento es un simulacro: hay reloj y las respuestas no se muestran hasta el final.
+  const [deadline] = useState(() => mockDeadline(attemptId));
+  const isMock = deadline !== null;
+  const [timeUpError, setTimeUpError] = useState(false);
+
   const shownAt = useRef(0);
   const nextRef = useRef<HTMLButtonElement>(null);
   const ready = items !== null;
@@ -66,9 +74,9 @@ export default function QuizPage() {
         if (cancelled) return;
         setAttempt(data.attempt);
         setItems(data.items);
-        // Se retoma en la primera pregunta sin responder; si no queda ninguna, se muestran los resultados.
+        // Se retoma en la primera pregunta sin responder; si no queda ninguna o ya se entregó, van los resultados.
         const first = data.items.findIndex((i) => !i.answered);
-        if (first === -1) setShowResults(true);
+        if (first === -1 || data.attempt.status === "terminado") setShowResults(true);
         else setIndex(first);
       })
       .catch((err) => {
@@ -109,12 +117,29 @@ export default function QuizPage() {
         prev?.map((i) => (i.position === current.position ? { ...i, answered: true, result: res.result } : i)) ?? prev,
       );
       setAttempt(res.attempt);
+      if (isMock) next();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo guardar la respuesta. Inténtalo de nuevo");
     } finally {
       setSubmitting(false);
     }
   }
+
+  /** Se acabó el tiempo: se entrega como esté. */
+  const timeUp = useCallback(async () => {
+    setTimeUpError(false);
+    try {
+      const data = await apiFetch<{ attempt: QuizAttempt; items: QuizItem[] }>(
+        `/subjects/${id}/quizzes/${attemptId}/finish`,
+        { method: "POST" },
+      );
+      setAttempt(data.attempt);
+      setItems(data.items);
+      setShowResults(true);
+    } catch {
+      setTimeUpError(true);
+    }
+  }, [id, attemptId]);
 
   function next() {
     if (!items) return;
@@ -150,7 +175,7 @@ export default function QuizPage() {
   }
 
   if (showResults) {
-    return <Results user={user} subjectId={id} attempt={attempt} items={items} />;
+    return <Results user={user} subjectId={id} attempt={attempt} items={items} isMock={isMock} />;
   }
 
   const answeredCount = items.filter((i) => i.answered).length;
@@ -163,10 +188,20 @@ export default function QuizPage() {
         <div className="flex items-center justify-between gap-3">
           <BackLink href={`/subjects/${id}`}>Salir</BackLink>
           <span className="text-sm text-ciruela/60">
-            Pregunta {index + 1} de {items.length}
+            {isMock && "Simulacro · "}Pregunta {index + 1} de {items.length}
           </span>
+          {deadline !== null && <MockTimer deadline={deadline} onTimeUp={timeUp} />}
         </div>
         <ProgressBar value={answeredCount} max={items.length} label="Progreso del quiz" className="mt-3" />
+
+        {timeUpError && (
+          <p role="alert" className="mt-4 rounded-xl bg-wine/10 px-4 py-3 text-sm text-wine">
+            Se acabó el tiempo, pero no pudimos entregar el simulacro.{" "}
+            <button type="button" onClick={() => void timeUp()} className="font-semibold underline underline-offset-4">
+              Reintentar
+            </button>
+          </p>
+        )}
 
         {current && (
           <>
@@ -178,7 +213,7 @@ export default function QuizPage() {
 
               <ul className="mt-5 flex flex-col gap-2.5">
                 {LETTERS.map((letter) => {
-                  const result = current.result;
+                  const result = isMock ? null : current.result;
                   const isCorrectOption = result?.correctOption === letter;
                   const isWrongPick = result !== null && result.givenAnswer === letter && !isCorrectOption;
                   const state = isCorrectOption
@@ -215,7 +250,7 @@ export default function QuizPage() {
               </p>
             )}
 
-            {current.result && (
+            {!isMock && current.result && (
               <section
                 role="status"
                 className={`mt-4 rounded-2xl p-4 sm:p-5 ${current.result.isCorrect ? "bg-teal-deep/10" : "bg-wine/10"}`}
@@ -229,14 +264,19 @@ export default function QuizPage() {
                 <div className="mt-3">
                   <Source item={current} result={current.result} />
                 </div>
-                <button
-                  ref={nextRef}
-                  type="button"
-                  onClick={next}
-                  className="mt-4 min-h-11 w-full rounded-full bg-ciruela px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 sm:w-auto"
-                >
-                  {isLast ? "Ver resultados" : "Siguiente"}
-                </button>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <button
+                    ref={nextRef}
+                    type="button"
+                    onClick={next}
+                    className="min-h-11 w-full rounded-full bg-ciruela px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 sm:w-auto"
+                  >
+                    {isLast ? "Ver resultados" : "Siguiente"}
+                  </button>
+                  {!current.result.isCorrect && (
+                    <ExplainButton key={current.question.id} subjectId={id} item={current} />
+                  )}
+                </div>
               </section>
             )}
           </>
@@ -251,11 +291,13 @@ function Results({
   subjectId,
   attempt,
   items,
+  isMock,
 }: {
   user: NonNullable<ReturnType<typeof useSession>["user"]>;
   subjectId: string;
   attempt: QuizAttempt;
   items: QuizItem[];
+  isMock: boolean;
 }) {
   const total = items.length;
   const score = attempt.score ?? items.filter((i) => i.result?.isCorrect).length;
@@ -272,6 +314,7 @@ function Results({
   // Los temas más flojos primero: es lo que conviene repasar.
   const topics = [...byTopic.values()].sort((a, b) => a.ok / a.total - b.ok / b.total);
   const missed = items.filter((i) => i.result && !i.result.isCorrect);
+  const unanswered = items.filter((i) => !i.result).length;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -280,12 +323,18 @@ function Results({
         <BackLink href={`/subjects/${subjectId}`}>Volver a la materia</BackLink>
 
         <section className="mt-4 rounded-2xl bg-white p-5 text-center shadow-sm sm:p-8">
+          {isMock && (
+            <p className="text-xs font-bold uppercase tracking-wide text-ciruela/60">Simulacro entregado</p>
+          )}
           <p className="font-display text-xl font-semibold">{title}</p>
           <p className="mt-2 font-display text-5xl font-semibold text-ciruela">
             {score}
             <span className="text-ciruela/40">/{total}</span>
           </p>
-          <p className="mt-1 text-sm text-ciruela/60">{percent}% de respuestas correctas</p>
+          <p className="mt-1 text-sm text-ciruela/60">
+            {percent}% de respuestas correctas
+            {unanswered > 0 && ` · ${unanswered} sin responder`}
+          </p>
           <Link
             href={`/subjects/${subjectId}#practicar`}
             className="mt-5 inline-flex min-h-11 items-center rounded-full bg-turquesa px-5 text-sm font-semibold text-ciruela transition-opacity hover:opacity-90"
@@ -345,6 +394,9 @@ function Results({
                     <div className="mt-3">
                       <Source item={i} result={r} />
                     </div>
+                    <div className="mt-4">
+                      <ExplainButton subjectId={subjectId} item={i} />
+                    </div>
                   </li>
                 );
               })}
@@ -352,7 +404,7 @@ function Results({
           </section>
         )}
 
-        {missed.length === 0 && (
+        {missed.length === 0 && unanswered === 0 && (
           <p className="mt-6 rounded-xl bg-yuzu/50 px-4 py-3 text-sm">
             ¡No fallaste ninguna! Prueba con otro material o con más preguntas.
           </p>

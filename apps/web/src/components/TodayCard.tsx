@@ -1,12 +1,19 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
+import { ReviewPicker } from "@/components/ReviewPicker";
 import { Sparkle } from "@/components/Sparkle";
 import { subjectFolderClasses } from "@/lib/subjectColors";
 import type { Subject } from "@/lib/types";
 
 const MAX_CHIPS = 4;
+const BUTTON =
+  "inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-ciruela px-5 text-sm font-semibold text-oat transition-transform hover:-translate-y-0.5";
 
 /** Las tarjetas que tocan hoy, sobre dos hojas de color desacomodadas. */
 export function TodayCard({ subjects }: { subjects: Subject[] }) {
+  const [picking, setPicking] = useState(false);
   const due = subjects
     .map((s) => ({ subject: s, count: s.summary?.dueCards ?? 0 }))
     .filter((d) => d.count > 0)
@@ -51,15 +58,20 @@ export function TodayCard({ subjects }: { subjects: Subject[] }) {
                 {rest > 0 && <li className="py-1">y {rest} más</li>}
               </ul>
             </div>
-            <Link
-              href={`/subjects/${due[0].subject.id}/flashcards`}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-ciruela px-5 text-sm font-semibold text-oat transition-transform hover:-translate-y-0.5"
-            >
-              Repasar ahora
-            </Link>
+            {/* Con una sola materia pendiente no hay nada que elegir. */}
+            {due.length === 1 ? (
+              <Link href={`/subjects/${due[0].subject.id}/flashcards`} className={BUTTON}>
+                Repasar ahora
+              </Link>
+            ) : (
+              <button type="button" onClick={() => setPicking(true)} className={BUTTON}>
+                Repasar ahora
+              </button>
+            )}
           </>
         )}
       </div>
+      {picking && <ReviewPicker subjects={subjects} onClose={() => setPicking(false)} />}
     </div>
   );
 }

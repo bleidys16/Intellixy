@@ -10,10 +10,22 @@ const MAX_LENGTH = 1000;
 const WELCOME_MESSAGE =
   "Pregúntale lo que no entiendas. Responde con tus apuntes y te muestra de dónde sacó cada dato.";
 
+interface Props {
+  subjectId: string;
+  /** Pregunta que se envía sola al abrir, en una conversación nueva. */
+  initialQuestion?: string;
+  /** Conversación a retomar en vez de enviar `initialQuestion` otra vez. */
+  initialConversationId?: string | null;
+  onConversationStarted?: (conversationId: string) => void;
+}
+
 /** Chat del tutor, embebido en la pestaña (no navega a otra página). */
-export function TutorChat({ subjectId }: { subjectId: string }) {
+export function TutorChat({ subjectId, initialQuestion, initialConversationId, onConversationStarted }: Props) {
   const [conversations, setConversations] = useState<TutorConversation[] | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(initialConversationId ?? null);
+  // Al abrir con una pregunta o una conversación concreta no se salta a la más reciente.
+  const [openLatest] = useState(!initialQuestion && !initialConversationId);
+  const asked = useRef(false);
   const [messages, setMessages] = useState<TutorMessage[] | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -29,14 +41,18 @@ export function TutorChat({ subjectId }: { subjectId: string }) {
     apiFetch<{ conversations: TutorConversation[] }>(`/subjects/${subjectId}/tutor/conversations`)
       .then((data) => {
         if (cancelled) return;
-        setConversations(data.conversations);
-        if (data.conversations.length > 0) setActiveId(data.conversations[0].id);
+        // Si mientras tanto se creó una conversación, no se pierde.
+        setConversations((prev) => [
+          ...(prev ?? []).filter((c) => !data.conversations.some((d) => d.id === c.id)),
+          ...data.conversations,
+        ]);
+        if (openLatest && data.conversations.length > 0) setActiveId(data.conversations[0].id);
       })
       .catch(() => setConversations([]));
     return () => {
       cancelled = true;
     };
-  }, [subjectId]);
+  }, [subjectId, openLatest]);
 
   // Mensajes de la conversación activa (se limpian al cambiar de conversación en startNew/select).
   useEffect(() => {
@@ -75,13 +91,17 @@ export function TutorChat({ subjectId }: { subjectId: string }) {
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [showHistory]);
 
-  async function send(e?: React.FormEvent) {
+  function send(e?: React.FormEvent) {
     e?.preventDefault();
     if (!text.trim() || sending || pending) return;
-    setSending(true);
-    setError(null);
     const question = text;
     setText("");
+    void ask(question);
+  }
+
+  async function ask(question: string) {
+    setSending(true);
+    setError(null);
     try {
       if (activeId) {
         const data = await apiFetch<{ messages: TutorMessage[] }>(
@@ -94,9 +114,10 @@ export function TutorChat({ subjectId }: { subjectId: string }) {
           `/subjects/${subjectId}/tutor/conversations`,
           { method: "POST", body: JSON.stringify({ message: question }) },
         );
-        setConversations((prev) => [data.conversation, ...(prev ?? [])]);
+        setConversations((prev) => [data.conversation, ...(prev ?? []).filter((c) => c.id !== data.conversation.id)]);
         setMessages(data.messages);
         setActiveId(data.conversation.id);
+        onConversationStarted?.(data.conversation.id);
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo enviar la pregunta");
@@ -105,6 +126,19 @@ export function TutorChat({ subjectId }: { subjectId: string }) {
       setSending(false);
     }
   }
+
+  // La pregunta inicial se envía una sola vez (el temporizador evita el doble efecto de desarrollo).
+  useEffect(() => {
+    if (!initialQuestion || initialConversationId) return;
+    const timer = window.setTimeout(() => {
+      if (asked.current) return;
+      asked.current = true;
+      void ask(initialQuestion);
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // Solo importa lo que había al abrir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function retry(message: TutorMessage) {
     if (!activeId) return;
@@ -236,7 +270,7 @@ export function TutorChat({ subjectId }: { subjectId: string }) {
         {!activeId && (
           <li className="flex justify-start">
             <div className="w-full max-w-[95%] rounded-2xl rounded-bl-md bg-oat px-4 py-3 text-[15px]">
-              {WELCOME_MESSAGE}
+              {sending ? "Preguntándole al tutor…" : WELCOME_MESSAGE}
             </div>
           </li>
         )}
@@ -258,7 +292,7 @@ export function TutorChat({ subjectId }: { subjectId: string }) {
         <li ref={bottomRef} aria-hidden />
       </ol>
 
-      <form onSubmit={(e) => void send(e)} className="border-t border-ciruela/10 px-4 py-3">
+      <form onSubmit={send} className="border-t border-ciruela/10 px-4 py-3">
         {error && (
           <div role="alert" className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-wine/10 px-3 py-2 text-sm text-wine">
             <span>{error}</span>
@@ -284,7 +318,7 @@ export function TutorChat({ subjectId }: { subjectId: string }) {
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
-                void send();
+                send();
               }
             }}
             maxLength={MAX_LENGTH}

@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackLink } from "@/components/BackLink";
+import { ExamPlanCard } from "@/components/ExamPlanCard";
 import { MaterialCard } from "@/components/MaterialCard";
 import { MaterialUploader } from "@/components/MaterialUploader";
 import { CircularProgressLoader } from "@/components/CircularProgressLoader";
@@ -236,6 +237,7 @@ export default function SubjectPage() {
           <Skeleton className="mt-3 h-9 w-2/3 sm:w-1/2" />
         )}
         {loadError && <ErrorNotice message={loadError} onRetry={reload} className="mt-4" />}
+        {subject && activeTab !== "tutor" && <ExamPlanCard subject={subject} />}
 
         {(notice || error) && (
           <div className="mt-4">

@@ -155,6 +155,8 @@ export interface Flashcard {
   dueAt: string;
   createdAt: string;
   topic: { id: string; name: string };
+  /** Solo viene en el repaso mezclado de todas las materias. */
+  subject?: { id: string; name: string; color: string | null };
   source: {
     quote: string;
     page: number;
@@ -248,4 +250,20 @@ export interface Dashboard {
   /** Días con estudio, "YYYY-MM-DD" en la zona horaria del estudiante. */
   studiedDays: string[];
   weakTopic: { subjectId: string; subjectName: string; topicName: string; mastery: number } | null;
+}
+
+export interface ExamPlanTopic {
+  id: string;
+  name: string;
+  /** De 0 a 1, o null si aún faltan respuestas para medirlo. */
+  mastery: number | null;
+  questionCount: number;
+  cardCount: number;
+  doneToday: boolean;
+}
+
+export interface ExamPlan {
+  topics: ExamPlanTopic[];
+  /** Preguntas de toda la materia, para el simulacro. */
+  questionCount: number;
 }

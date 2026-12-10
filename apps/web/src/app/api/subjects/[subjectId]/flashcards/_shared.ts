@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, inArray } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { flashcards } from "@/server/db/schema";
 import { MAX_BOX } from "@/server/flashcards/leitner";
@@ -38,14 +38,14 @@ export function toCard(c: CardRow) {
 }
 
 /**
- * Totales de la materia. Se calcula en JavaScript con la misma hora que se usa al repasar,
+ * Totales de una materia (o de varias juntas). Se calcula en JavaScript con la misma hora que se usa al repasar,
  * así "pendientes" nunca depende de la zona horaria de la base de datos.
  */
-export async function getStats(subjectId: string) {
+export async function getStats(subjectIds: string | string[]) {
   const rows = await db
     .select({ box: flashcards.box, dueAt: flashcards.dueAt })
     .from(flashcards)
-    .where(eq(flashcards.subjectId, subjectId));
+    .where(inArray(flashcards.subjectId, [subjectIds].flat()));
   const now = Date.now();
   const byBox = Array.from({ length: MAX_BOX }, () => 0);
   let due = 0;
