@@ -106,6 +106,10 @@ JWT_SECRET=...                        # cadena larga y aleatoria
 BLOB_READ_WRITE_TOKEN=...             # Vercel Blob
 GROQ_API_KEY=...
 
+# Para el correo de "olvidé mi contraseña" (sin ellas, la opción avisa que no está disponible)
+BREVO_API_KEY=...                     # clave de la API de Brevo
+EMAIL_FROM=...                        # correo remitente, verificado en Brevo
+
 # Opcionales (tienen valor por defecto)
 GROQ_MODEL=qwen/qwen3.8-27b
 GROQ_VISION_MODEL=qwen/qwen3.8-27b

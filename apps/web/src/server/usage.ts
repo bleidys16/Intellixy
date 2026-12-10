@@ -2,7 +2,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import { materials, subjects, usageEvents } from "./db/schema";
 
-export type UsageKind = "ai_generation" | "ai_ocr" | "ai_tutor" | "upload";
+export type UsageKind = "ai_generation" | "ai_ocr" | "ai_tutor" | "upload" | "password_reset";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

@@ -32,3 +32,29 @@ export function signSession(payload: SessionPayload): string {
 export function verifySession(token: string): SessionPayload {
   return jwt.verify(token, getSecret()) as SessionPayload;
 }
+
+/**
+ * Token del correo de recuperación. Se firma con el hash de la contraseña actual dentro de la clave, así
+ * deja de valer en cuanto la contraseña cambia (un solo uso, sin guardar nada en la base) y nunca sirve
+ * como sesión.
+ */
+const resetKey = (passwordHash: string) => `${getSecret()}:reset:${passwordHash}`;
+
+export function signPasswordReset(userId: string, passwordHash: string): string {
+  return jwt.sign({ resetFor: userId }, resetKey(passwordHash), { expiresIn: "30m" });
+}
+
+/** De quién dice ser el token, sin comprobarlo todavía: hace falta para saber con qué hash verificarlo. */
+export function passwordResetUserId(token: string): string | null {
+  const payload = jwt.decode(token);
+  return payload && typeof payload === "object" && typeof payload.resetFor === "string" ? payload.resetFor : null;
+}
+
+export function isValidPasswordReset(token: string, passwordHash: string): boolean {
+  try {
+    jwt.verify(token, resetKey(passwordHash));
+    return true;
+  } catch {
+    return false;
+  }
+}

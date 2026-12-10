@@ -52,6 +52,11 @@ export default function LoginPage() {
         </label>
 
         <PasswordInput label="Contraseña" value={password} onChange={setPassword} autoComplete="current-password" />
+        <p className="mt-2 text-right text-sm">
+          <Link href="/olvide" className="font-medium text-teal-deep hover:underline">
+            ¿Olvidaste tu contraseña?
+          </Link>
+        </p>
 
         {error && (
           <div className="mt-4 text-sm text-wine">

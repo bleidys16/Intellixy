@@ -2,14 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { InstallHelp } from "@/components/InstallHelp";
 import { apiFetch, clearToken } from "@/lib/api";
+import { promptInstall, useCanInstall } from "@/lib/install";
 import type { User } from "@/lib/types";
 
-/** Avatar con inicial del nombre; al abrirlo muestra nombre, email y cerrar sesión. */
+/** Avatar con inicial del nombre; al abrirlo muestra nombre, email, instalar la app y cerrar sesión. */
 export function ProfileMenu({ user }: { user: User }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const canInstall = useCanInstall();
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+
+  async function handleInstall() {
+    setOpen(false);
+    if (!(await promptInstall())) setShowInstallHelp(true);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -58,6 +67,16 @@ export function ProfileMenu({ user }: { user: User }) {
             <p className="truncate text-xs text-ciruela/60">{user.email}</p>
           </div>
           <div className="my-1 h-px bg-ciruela/10" />
+          {canInstall && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void handleInstall()}
+              className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-ciruela/5"
+            >
+              Instalar en tu celular
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"
@@ -68,6 +87,7 @@ export function ProfileMenu({ user }: { user: User }) {
           </button>
         </div>
       )}
+      {showInstallHelp && <InstallHelp onClose={() => setShowInstallHelp(false)} />}
     </div>
   );
 }

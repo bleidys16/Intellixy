@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Manrope } from "next/font/google";
 import { SplashScreen } from "@/components/SplashScreen";
 import "./globals.css";
@@ -16,6 +16,11 @@ const bricolage = Bricolage_Grotesque({
 export const metadata: Metadata = {
   title: "Intellixy",
   description: "Tu material. Tu aprendizaje.",
+  appleWebApp: { capable: true, title: "Intellixy", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#fef8f0",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
